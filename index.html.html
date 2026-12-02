@@ -53,6 +53,14 @@
   .bl i::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:34px;background:var(--ink)}
   @keyframes rise{to{transform:translateY(-125vh) rotate(10deg)}}
   @media (prefers-reduced-motion:reduce){.plant,.bl{animation:none}.bl{display:none}.mode,.ctl,.opt{transition:none}}
+  .fly{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:49}
+  .bird{position:absolute;left:-100px;top:24%;width:80px;animation:cross 3.4s ease-in-out forwards}
+  @keyframes cross{0%{transform:translate(0,0)}25%{transform:translate(28vw,-45px)}50%{transform:translate(55vw,25px)}75%{transform:translate(85vw,-35px)}100%{transform:translate(125vw,-10px)}}
+  .wing{transform-origin:38px 32px;animation:flap .22s ease-in-out infinite alternate}
+  @keyframes flap{from{transform:rotate(-38deg)}to{transform:rotate(28deg)}}
+  .leaf{position:absolute;top:-50px;font-size:1.7rem;animation:drift linear forwards}
+  @keyframes drift{0%{transform:translate(0,0) rotate(0)}25%{transform:translate(50px,25vh) rotate(90deg)}50%{transform:translate(-40px,55vh) rotate(200deg)}75%{transform:translate(60px,80vh) rotate(290deg)}100%{transform:translate(-10px,115vh) rotate(380deg)}}
+  @media (prefers-reduced-motion:reduce){.fly{display:none}}
 </style>
 </head>
 <body>
@@ -109,6 +117,16 @@ const NAMES={mcq:"Quick Quiz",tf:"True or False",match:"Match-Up",build:"Word Bu
 let cur={},G={};
 const accent=c=>document.documentElement.style.setProperty("--acc",c);
 
+/* bird + leaves flying across the screen when a level starts */
+function nature(){
+  const box=document.createElement("div");box.className="fly";
+  const ink="#2b2250";
+  box.innerHTML=`<div class="bird"><svg viewBox="0 0 82 60"><path d="M18 36L2 28l5 15z" fill="#4cc9f0" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/><ellipse cx="38" cy="36" rx="22" ry="13" fill="#4cc9f0" stroke="${ink}" stroke-width="3"/><circle cx="62" cy="27" r="9" fill="#4cc9f0" stroke="${ink}" stroke-width="3"/><path d="M70 26l11 4-11 4z" fill="#ffd166" stroke="${ink}" stroke-width="2.5" stroke-linejoin="round"/><circle cx="64" cy="25" r="2.3" fill="${ink}"/><g class="wing"><path d="M30 33C24 12 40 3 54 8 47 18 43 28 41 35z" fill="#a89cff" stroke="${ink}" stroke-width="3" stroke-linejoin="round"/></g></svg></div>`;
+  const L=["🍃","🍂","🌿","🍃"];
+  for(let i=0;i<16;i++){const l=document.createElement("span");l.className="leaf";l.textContent=L[i%4];l.style.cssText=`left:${Math.random()*92}%;animation-duration:${3.5+Math.random()*3}s;animation-delay:${Math.random()*1.6}s`;box.appendChild(l)}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),7500);
+}
+function go(c,i){nature();play(c,i)}
 function home(){
   accent("#c9c2ff");const cs=Object.keys(F),sv=c=>Object.values(save[c]||{});
   const n=cs.reduce((s,c)=>s+sv(c).length,0),st=cs.reduce((s,c)=>s+sv(c).reduce((a,b)=>a+b,0),0);
@@ -121,7 +139,7 @@ function home(){
 function levels(c){
   accent("#c9c2ff");cur={k:c};save[c]=save[c]||{};
   $("#app").innerHTML=`<div class="hd"><button class="ctl" onclick="home()">← Home</button><b>${CC[c][1]} Class ${c}</b></div>
-  <div class="lv">${LV.map((L,i)=>{const s=save[c][i]||0,open=i==0||save[c][i-1];return `<button class="lvb" ${open?"":"disabled"} style="background:${open?L.c:"#eee"}" onclick="play(${c},${i})"><i>${open?L.e:"🔒"}</i><b>${open?L.n:"Locked"}</b><small>${open?"Level "+(i+1)+" · ×"+L.m+" XP":"Finish the last level"}</small><br>${"⭐".repeat(s)||"&nbsp;"}</button>`}).join("")}</div>`;
+  <div class="lv">${LV.map((L,i)=>{const s=save[c][i]||0,open=i==0||save[c][i-1];return `<button class="lvb" ${open?"":"disabled"} style="background:${open?L.c:"#eee"}" onclick="go(${c},${i})"><i>${open?L.e:"🔒"}</i><b>${open?L.n:"Locked"}</b><small>${open?"Level "+(i+1)+" · ×"+L.m+" XP":"Finish the last level"}</small><br>${"⭐".repeat(s)||"&nbsp;"}</button>`}).join("")}</div>`;
 }
 function play(c,i){
   const L=LV[i];cur={k:c,i};accent(L.c);const pool=i<4?F[c][i]:F[c].flat();let deck=[];
@@ -204,7 +222,7 @@ function done(){
   save[k]=save[k]||{};save[k][i]=Math.max(save[k][i]||0,s);save.xp+=G.xp;store();
   chime(523);setTimeout(()=>chime(659),250);setTimeout(()=>chime(784),500);balloons();
   $("#app").innerHTML=`<div class="intro" style="background:${LV[i].c}"><div class="em">🎉</div><h2>Level complete!</h2><div style="font-size:2rem">${"⭐".repeat(s)}</div><p>${G.ok} of ${tot} right on the first try<br>✨ +${G.xp} XP · you planted ${FL[i]}</p>${i==4?`<p><b>You finished all of Class ${k}! 🏆</b></p>`:""}</div>
-  ${i<4?`<button class="ctl big" onclick="play(${k},${i+1})">Next level →</button>`:""}<button class="ctl" onclick="play(${k},${i})">Play again (new puzzles)</button><button class="ctl" onclick="levels(${k})">Levels</button><button class="ctl" onclick="home()">Home</button>`;
+  ${i<4?`<button class="ctl big" onclick="go(${k},${i+1})">Next level →</button>`:""}<button class="ctl" onclick="go(${k},${i})">Play again (new puzzles)</button><button class="ctl" onclick="levels(${k})">Levels</button><button class="ctl" onclick="home()">Home</button>`;
 }
 home();
 </script>
